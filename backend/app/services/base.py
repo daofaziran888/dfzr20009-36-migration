@@ -58,6 +58,11 @@ class BaseModuleService:
         rows = store.rows(self.MODULE)
         entry = {"id": max((int(row.get("id", 0)) for row in rows), default=0) + 1}
         entry.update({field: values.get(field) for field in self.LIST_FIELDS})
+        # 清单之外的跨模块关联ID（apprentice_id、source_assessment_id 等）需保留，
+        # 否则结构化迁移与评级核对会丢失同一学员身份。
+        for key, value in values.items():
+            if key not in entry and (key.endswith("_id") or key in ("current", "version")):
+                entry[key] = value
         entry["status"] = self.STATUS_ORDER[0]
         entry["pending"] = True
         entry["abnormal"] = False

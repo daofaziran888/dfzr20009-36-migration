@@ -43,10 +43,10 @@ class ApprenticeService(BaseModuleService):
 
     def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
         with store.edit(self.MODULE):
-            result = self._run_action(entry_id, action)
-            if result[0] is None:
-                return result
-        # 撤回学徒时联动撤回关联考核和评级
+            action_result = self._run_action(entry_id, action)
+            if action_result[0] is None:
+                return action_result
+        # 撤回学徒时联动撤回关联考核、结构化考评结果和评级
         if action == "撤回记录":
             with store.edit("assessment"):
                 assessments = store.cross_ref("assessment", "apprentice_id", entry_id)
@@ -55,6 +55,13 @@ class ApprenticeService(BaseModuleService):
                         assess["status"] = "已撤回"
                         assess["pending"] = False
                         assess["abnormal"] = True
+            with store.edit("assessment_result"):
+                structured_rows = store.cross_ref("assessment_result", "apprentice_id", entry_id)
+                for structured in structured_rows:
+                    if structured.get("status") == "已确认":
+                        structured["status"] = "已撤回"
+                        structured["pending"] = False
+                        structured["abnormal"] = True
             with store.edit("review"):
                 reviews = store.cross_ref("review", "apprentice_id", entry_id)
                 for rev in reviews:
@@ -62,7 +69,7 @@ class ApprenticeService(BaseModuleService):
                         rev["status"] = "已撤回"
                         rev["pending"] = False
                         rev["abnormal"] = True
-        return result
+        return action_result
 
     def get_assessment_records(self, entry_id: int) -> list[dict[str, Any]]:
         """获取学徒的所有考核记录，供评级申报使用。"""

@@ -30,7 +30,7 @@ class ReviewService(BaseModuleService):
         if target is None:
             return None, f"动作「{action}」不属于{self.MODULE}可执行范围"
 
-        # 提交申报时校验学徒考核是否通过
+        # 提交申报时核对结构化评分与原始凭据：只认可当前在用、已定案、可解析且通过的结构化结果。
         if action == "提交申报":
             apprentice_id = entry.get("apprentice_id")
             if apprentice_id:
@@ -39,13 +39,36 @@ class ReviewService(BaseModuleService):
                     return None, f"关联学徒ID {apprentice_id} 不存在"
                 if apprentice.get("status") != "已确认":
                     return None, f"学徒 {apprentice.get('学员姓名', '')} 状态为 {apprentice.get('status', '')}，须先确认学徒记录"
-                # 检查考核记录
-                assessments = store.cross_ref("assessment", "apprentice_id", apprentice_id)
-                passed = [a for a in assessments if a.get("result") == "pass" and a.get("status") == "已确认"]
-                if not passed:
-                    return None, f"学徒 {apprentice.get('学员姓名', '')} 没有已通过的考核记录，无法进行评级申报"
-                # 自动关联考核记录
-                entry["assessment_id"] = passed[0]["id"]
+                # 仅采信同一学员、当前在用、已确认定案、可解析且通过的结构化考评结果。
+                structured = [
+                    r for r in store.rows("assessment_result")
+                    if r.get("apprentice_id") == apprentice_id
+                    and r.get("current")
+                    and r.get("status") == "已确认"
+                    and r.get("parse_status") == "parsed"
+                    and r.get("result") == "pass"
+                ]
+                if not structured:
+                    in_flight = [
+                        r for r in store.rows("assessment_result")
+                        if r.get("apprentice_id") == apprentice_id and r.get("current")
+                    ]
+                    if any(r.get("parse_status") == "unparseable" for r in in_flight):
+                        return None, (
+                            f"学徒 {apprentice.get('学员姓名', '')} 的考评原文无法解析，"
+                            "已保留待复核，不能自动记为通过，须人工复核后再申报"
+                        )
+                    if any(r.get("status") != "已确认" for r in in_flight):
+                        return None, (
+                            f"学徒 {apprentice.get('学员姓名', '')} 的结构化考评结果仍在迁移确认中，"
+                            "须等结构化结果确认定案后再申报"
+                        )
+                    return None, f"学徒 {apprentice.get('学员姓名', '')} 没有可确认的结构化考评结果（已通过并定案），无法进行评级申报"
+                chosen = max(structured, key=lambda r: int(r.get("version", 1)))
+                # 自动关联结构化结果及其原始考评凭据。
+                entry["assessment_result_id"] = chosen["id"]
+                entry["assessment_id"] = chosen.get("source_assessment_id")
+                entry["定案结构化分数"] = chosen.get("structured_score")
 
         entry["status"] = target
         entry["pending"] = target not in ("已确认", self.STATUS_ORDER[-1])

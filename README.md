@@ -11,7 +11,7 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/data/modules.ts              19个业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
@@ -60,6 +60,7 @@ npm run dev
 | 传承经费 | `funding` | 经费记录 | 拨款来源、金额、用途说明 |
 | 培训课程 | `training` | 课程 | 课程名称、授课师傅、学时安排 |
 | 考核评估 | `assessment` | 考核记录 | 考核项目、参评学员、评分结果 |
+| 结构化考评结果 | `assessment_result` | 结构化考评结果 | 结构化评分、结构化等级、评分原文、版本/在用标记 |
 | 媒体报道 | `media` | 报道记录 | 媒体名称、报道标题、发布时间 |
 | 档案归档 | `archive` | 档案 | 档案分类、存放位置、密级标识 |
 | 交流访问 | `exchange` | 交流记录 | 来访单位、交流主题、接待日期 |
@@ -75,3 +76,17 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 评分文字迁移到结构化考评结果
+
+- 启动时 `app/store.py` 把 SQLite 存量 `assessment.评分结果` 文字，经
+  `app/domain/score_text.py` 解析后迁移到 `assessment_result`，迁移幂等、重启安全。
+- 结构化结果只能由同一学员（`apprentice_id` 一致）的同一原考评
+  （`source_assessment_id`）转出；更正会生成新版本并冻结旧版本（`current=false`），
+  历史分数与原文保留可回查，同一案始终只有一份在用（current）定案。
+- 无法解析的原文标记为 `parse_status=unparseable`、迁移状态「待复核」，
+  不会自动记成通过或零分，也不能确认定案或作为评级申报依据。
+- 旧读取入口（`assessment` 的「确认考评」）在结构化结果确认定案前一律拦截办结；
+  结构化结果「确认定案」后回写原考评状态。
+- 评级申报（`review`）只采信当前在用、已确认、可解析且通过的结构化结果，
+  并同时关联其原始考评凭据；已定案的历史评级不受后续更正影响，仍可按当时证据回查。

@@ -80,7 +80,8 @@ const CROSS_REF_MAP: Record<string, { field: string; idField: string; targetModu
   apprentice:[{field:'指导师傅',idField:'lineage_id',targetModule:'lineage'},{field:'所学技艺',idField:'technique_id',targetModule:'technique'}],
   artifact:[{field:'所用技法',idField:'technique_id',targetModule:'technique'}],exhibition:[{field:'参展作品',idField:'artifact_id',targetModule:'artifact'}],
   review:[{field:'技艺类别',idField:'apprentice_id',targetModule:'apprentice'}],funding:[],training:[{field:'课程名称',idField:'funding_id',targetModule:'funding'}],
-  assessment:[{field:'参评学员',idField:'apprentice_id',targetModule:'apprentice'}],media:[],archive:[],exchange:[],comparison:[],
+  assessment:[{field:'参评学员',idField:'apprentice_id',targetModule:'apprentice'}],
+  assessment_result:[{field:'评分原文',idField:'apprentice_id',targetModule:'apprentice'}],media:[],archive:[],exchange:[],comparison:[],
   material:[],tool_maintenance:[],publish:[{field:'成果类型',idField:'artifact_id',targetModule:'artifact'}],community:[],
 }
 const CROSS_MODULE_LINKS: Record<string, { key: string; label: string }[]> = {
@@ -90,7 +91,8 @@ const CROSS_MODULE_LINKS: Record<string, { key: string; label: string }[]> = {
   artifact:[{key:'technique',label:'技艺步骤'},{key:'exhibition',label:'展览排期'},{key:'publish',label:'成果发布'}],
   exhibition:[{key:'artifact',label:'作品收录'}],review:[{key:'apprentice',label:'授徒记录'},{key:'assessment',label:'考核评估'}],
   funding:[{key:'training',label:'培训课程'}],training:[{key:'funding',label:'传承经费'}],
-  assessment:[{key:'apprentice',label:'授徒记录'},{key:'review',label:'评级申报'}],
+  assessment:[{key:'apprentice',label:'授徒记录'},{key:'review',label:'评级申报'},{key:'assessment_result',label:'结构化考评结果'}],
+  assessment_result:[{key:'assessment',label:'考核评估'},{key:'apprentice',label:'授徒记录'},{key:'review',label:'评级申报'}],
   media:[],archive:[],exchange:[],comparison:[],material:[{key:'tool_maintenance',label:'工具养护'}],
   tool_maintenance:[{key:'material',label:'原料采购'}],publish:[{key:'artifact',label:'作品收录'}],community:[],
 }

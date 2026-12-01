@@ -160,7 +160,7 @@ def test_assessment_requires_confirmed_apprentice():
 
 
 def test_review_submit_requires_passed_assessment():
-    """T11: 评级申报时学徒须有已通过考核"""
+    """T11: 评级申报时学徒须有已确认定案且通过的结构化考评结果（李四为不合格且未确认）"""
     resp0 = client.post("/api/apprentice/4/actions", json={"action": "登记学徒"})
     assert resp0.status_code == 200
     assert resp0.json()["ok"] is True
@@ -168,7 +168,16 @@ def test_review_submit_requires_passed_assessment():
     resp = client.post("/api/review/5/actions", json={"action": "提交申报"})
     assert resp.status_code == 200
     assert resp.json()["ok"] is False
-    assert "没有已通过的考核记录" in resp.json()["message"]
+    message = resp.json()["message"]
+    assert "结构化考评结果" in message
+    # 李四的结构化结果是不合格(55分)且仍在迁移确认中，不能作为定案依据。
+    assert "迁移确认中" in message
+    structured = [
+        r for r in store.rows("assessment_result")
+        if r.get("apprentice_id") == 4 and r.get("current")
+    ]
+    assert structured and structured[0]["result"] == "fail"
+    assert structured[0]["structured_score"] == 55
 
 
 def test_review_submit_with_passed_assessment():
@@ -201,13 +210,19 @@ def test_training_with_verified_funding():
 # ==================== 7. 学徒撤回联动考核和评级 ====================
 
 def test_apprentice_withdraw_cascades_assessment_and_review():
-    """T15: 撤回学徒联动撤回考核和评级"""
+    """T15: 撤回学徒联动撤回考核、结构化考评结果和评级"""
     resp = client.post("/api/apprentice/1/actions", json={"action": "撤回记录"})
     assert resp.status_code == 200
     assert resp.json()["ok"] is True
 
     assessment = store.find("assessment", 1)
     assert assessment["status"] == "已撤回"
+
+    structured = [
+        r for r in store.rows("assessment_result")
+        if r.get("source_assessment_id") == 1 and r.get("current")
+    ]
+    assert structured and structured[0]["status"] == "已撤回"
 
     review = store.find("review", 1)
     assert review["status"] == "已撤回"
@@ -259,7 +274,7 @@ def test_health_check():
     assert resp.status_code == 200
     data = resp.json()
     assert data["ok"] is True
-    assert data["modules"] == 18
+    assert data["modules"] == 19
 
 
 def test_overview_returns_correct_counts():
@@ -269,7 +284,7 @@ def test_overview_returns_correct_counts():
     data = resp.json()
     assert "cards" in data
     assert "modules" in data
-    assert len(data["modules"]) == 18
+    assert len(data["modules"]) == 19
 
 
 def test_cross_module_full_chain():
@@ -318,9 +333,26 @@ def test_cross_module_full_chain():
         assess = store.find("assessment", assessment_id)
         assess["result"] = "pass"
 
-    r7 = client.post(f"/api/assessment/{assessment_id}/actions", json={"action": "确认考评"})
+    # 结构化结果确认定案前，旧入口不能凭受理直接办结原考评。
+    blocked = client.post(f"/api/assessment/{assessment_id}/actions", json={"action": "确认考评"})
+    assert blocked.status_code == 200
+    assert blocked.json()["ok"] is False
+    assert "结构化结果确认" in blocked.json()["message"]
+
+    structured_rows = [
+        r for r in store.rows("assessment_result")
+        if r.get("source_assessment_id") == assessment_id and r.get("current")
+    ]
+    assert len(structured_rows) == 1
+    structured_id = structured_rows[0]["id"]
+    r7 = client.post(f"/api/assessment_result/{structured_id}/actions", json={"action": "确认定案"})
     assert r7.status_code == 200
     assert r7.json()["ok"] is True
+
+    # 结构化结果定案后，原考评已被回写为已确认，旧入口重复办结会被幂等拦截。
+    assert store.find("assessment", assessment_id)["status"] == "已确认"
+    r7b = client.post(f"/api/assessment/{assessment_id}/actions", json={"action": "确认考评"})
+    assert r7b.status_code == 200
 
     r8 = client.post("/api/review", json={
         "values": {"申报级别": "省级非遗传承人", "技艺类别": "青花",

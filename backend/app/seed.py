@@ -156,6 +156,14 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
             "生效版本": "v1.0", "备注说明": "闽漆新学徒",
             "lineage_id": 5, "technique_id": 5,
         },
+        {
+            "id": 6, "status": "已确认", "pending": False, "abnormal": False,
+            "学员姓名": "周小陶", "入门时间": "2022-09-01",
+            "所学技艺": "青花勾线", "指导师傅": "李宗仁",
+            "登记编号": "APPR-0006", "负责人": "王师傅",
+            "生效版本": "v1.0", "备注说明": "86分评级迁移案当事学员",
+            "lineage_id": 4, "technique_id": 1,
+        },
     ],
     "artifact": [
         {
@@ -408,6 +416,15 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
             "登记编号": "ASSE-0005", "负责人": "林漆匠",
             "生效版本": "v1.0", "备注说明": "学徒APPR-0005待考核",
             "apprentice_id": 5, "result": "pending",
+        },
+        {
+            "id": 6, "status": "待确认", "pending": True, "abnormal": False,
+            "考核项目": "青花综合评级考核", "参评学员": "周小陶",
+            "评分结果": "良好(86分)", "考评日期": "2025-05-18",
+            "登记编号": "ASSE-0006", "负责人": "李宗仁",
+            "生效版本": "v1.0",
+            "备注说明": "旧版已提交尚未定案的86分评级，结构化迁移在途",
+            "apprentice_id": 6, "result": "pass",
         },
     ],
     "media": [
